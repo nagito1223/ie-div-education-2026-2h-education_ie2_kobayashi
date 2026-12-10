@@ -1,0 +1,199 @@
+name: LaQraft Validation AWS
+
+on:
+  schedule:
+    - cron: "0 4 * * *" # 毎日JST 13:00 (UTC 04:00) に実行
+  workflow_dispatch: # 手動実行も可能
+
+env:
+  LAQRAFT_DIR: ${{ vars.LAQRAFT_DIR }}
+  PARAMETER_SHEET_PATH: ${{ vars.PARAMETER_SHEET_PATH }} # ファイルまたはディレクトリ
+  AWS_REGION: ${{ vars.AWS_REGION || 'ap-northeast-1' }}
+  VALIDATION_ASSUME_ROLE_ARN: ${{ vars.VALIDATION_ASSUME_ROLE_ARN || '' }} # AssumeRole用（オプション）
+
+jobs:
+  laqraft:
+    name: LaQraft
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up AWS CLI for ECR (LaQraft image pull)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.ECR_AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.ECR_AWS_SECRET_ACCESS_KEY }}
+          aws-region: ap-northeast-1
+
+      - name: Login to ECR and pull LaQraft image
+        run: |
+          cd "${{ env.LAQRAFT_DIR }}"
+          VERSION_TAG=$(cat VERSION_TAG)
+          aws ecr get-login-password --region ${{ env.AWS_REGION }} | \
+            docker login --username AWS --password-stdin "${{ vars.ECR_REGISTRY }}"
+          docker pull "${{ vars.ECR_REGISTRY }}/laqraft:${VERSION_TAG}"
+          docker tag "${{ vars.ECR_REGISTRY }}/laqraft:${VERSION_TAG}" "registry.tance.org/laqraft:${VERSION_TAG}"
+
+      - name: Override .env for GitHub Actions
+        run: |
+          cd "${{ env.LAQRAFT_DIR }}"
+          cat > .env <<'EOF'
+          LOG_LEVEL=DEBUG
+          INGEST_TITLE_USING_AI=false
+          RETRY_COUNT=5
+          CONNECT_TIMEOUT_SEC=10
+          READ_TIMEOUT_SEC=60
+          BATCH_SIZE=20
+          EOF
+
+      - name: Generate test cases from parameter sheets
+        run: |
+          cd "${{ env.LAQRAFT_DIR }}"
+          chmod +x LaQraft-run.sh
+
+          # パラメータシート（ファイルまたはディレクトリ）からテストケースを生成
+          TARGET_PATH="$GITHUB_WORKSPACE/${{ env.PARAMETER_SHEET_PATH }}"
+
+          if [ -d "$TARGET_PATH" ]; then
+            echo "📁 Directory detected: Processing all parameter sheets in ${{ env.PARAMETER_SHEET_PATH }}"
+            SHEET_COUNT=$(find "$TARGET_PATH" -maxdepth 1 -type f \( -name "*.xlsx" -o -name "*.xls" \) | wc -l)
+            echo "Found $SHEET_COUNT parameter sheet(s)"
+          elif [ -f "$TARGET_PATH" ]; then
+            echo "📄 Single file detected: ${{ env.PARAMETER_SHEET_PATH }}"
+          else
+            echo "❌ Error: Path not found: ${{ env.PARAMETER_SHEET_PATH }}"
+            exit 1
+          fi
+
+          ./LaQraft-run.sh generate "$TARGET_PATH"
+
+          # 生成されたYAMLファイルを表示
+          echo ""
+          echo "✅ Generated YAML files:"
+          ls -lh output/*.yaml 2>/dev/null || echo "No YAML files found"
+
+      - name: Set up AWS CLI for validation (with AssumeRole support)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.VALIDATION_AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.VALIDATION_AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-to-assume: ${{ env.VALIDATION_ASSUME_ROLE_ARN }}
+          role-duration-seconds: 3600
+          role-session-name: laqraft-validation-session
+
+      - name: Configure AWS profile for LaQraft
+        run: |
+          mkdir -p ~/.aws
+
+          # laqraft-resource-check プロファイルに設定
+          cat >> ~/.aws/config <<EOF
+          [profile laqraft-resource-check]
+          region = ${{ env.AWS_REGION }}
+          EOF
+
+          cat >> ~/.aws/credentials <<EOF
+          [laqraft-resource-check]
+          aws_access_key_id = ${AWS_ACCESS_KEY_ID}
+          aws_secret_access_key = ${AWS_SECRET_ACCESS_KEY}
+          EOF
+
+          # AssumeRoleを使用している場合はセッショントークンも追加
+          if [ -n "${AWS_SESSION_TOKEN}" ]; then
+            cat >> ~/.aws/credentials <<EOF
+          aws_session_token = ${AWS_SESSION_TOKEN}
+          EOF
+          fi
+
+      - name: Run AWS validation tests
+        id: validation
+        continue-on-error: true
+        run: |
+          cd "${{ env.LAQRAFT_DIR }}"
+          ./LaQraft-run.sh validate-aws
+
+      - name: Install jq
+        if: always()
+        run: sudo apt-get update && sudo apt-get install -y jq
+
+      - name: Parse and display test results
+        if: always()
+        run: |
+          cd "${{ env.LAQRAFT_DIR }}"
+          if [ -f ./output/rspec_results.json ]; then
+            echo "## 📊 Test Results" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+
+            TOTAL=$(jq -r '.summary["test-count"]' ./output/rspec_results.json)
+            FAILED=$(jq -r '.summary["failed-count"]' ./output/rspec_results.json)
+            PASSED=$((TOTAL - FAILED))
+            DURATION=$(jq -r '.summary["total-duration"]' ./output/rspec_results.json)
+
+            # 処理されたYAMLファイル数をカウント
+            YAML_COUNT=$(ls -1 output/*.yaml 2>/dev/null | wc -l)
+
+            echo "### Summary" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "| Metric | Value |" >> $GITHUB_STEP_SUMMARY
+            echo "|--------|-------|" >> $GITHUB_STEP_SUMMARY
+            echo "| **Parameter Sheets Processed** | $YAML_COUNT |" >> $GITHUB_STEP_SUMMARY
+            echo "| **Total Tests** | $TOTAL |" >> $GITHUB_STEP_SUMMARY
+            echo "| **Passed** | $PASSED ✅ |" >> $GITHUB_STEP_SUMMARY
+            echo "| **Failed** | $FAILED ❌ |" >> $GITHUB_STEP_SUMMARY
+            echo "| **Duration** | ${DURATION}ms |" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+
+            # 処理されたパラメータシート一覧
+            if [ "$YAML_COUNT" -gt 0 ]; then
+              echo "### 📋 Validated Resources" >> $GITHUB_STEP_SUMMARY
+              echo "" >> $GITHUB_STEP_SUMMARY
+              for yaml in output/*.yaml; do
+                basename "$yaml" .yaml >> $GITHUB_STEP_SUMMARY
+              done
+              echo "" >> $GITHUB_STEP_SUMMARY
+            fi
+
+            if [ "$FAILED" != "0" ]; then
+              echo "### ❌ Failed Tests" >> $GITHUB_STEP_SUMMARY
+              echo "" >> $GITHUB_STEP_SUMMARY
+              echo '```' >> $GITHUB_STEP_SUMMARY
+              jq -r '.results[] | select(.successful == false) | .["summary-line-compact"]' ./output/rspec_results.json >> $GITHUB_STEP_SUMMARY
+              echo '```' >> $GITHUB_STEP_SUMMARY
+              echo "" >> $GITHUB_STEP_SUMMARY
+            else
+              echo "### ✅ All tests passed successfully!" >> $GITHUB_STEP_SUMMARY
+            fi
+          else
+            echo "## ⚠️ No test results found" >> $GITHUB_STEP_SUMMARY
+            echo "The test results file was not generated." >> $GITHUB_STEP_SUMMARY
+          fi
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ github.run_number }}
+          path: ${{ env.LAQRAFT_DIR }}/output/rspec_results*.json
+          retention-days: 90
+
+      - name: Upload evidence files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidence-files-${{ github.run_number }}
+          path: ${{ env.LAQRAFT_DIR }}/output/evidence_*.txt
+          retention-days: 90
+
+      - name: Upload test cases
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-cases-${{ github.run_number }}
+          path: ${{ env.LAQRAFT_DIR }}/output/*.yaml
+          retention-days: 90
+
+      - name: Check validation outcome
+        if: steps.validation.outcome == 'failure'
+        run: exit 1
