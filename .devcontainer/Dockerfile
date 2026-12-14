@@ -1,4 +1,4 @@
-FROM registry.tance.org/terraform-aws:1.3.0
+FROM registry.tance.org/infra-pilot:1.0.0
 #FROM 742559320642.dkr.ecr.ap-northeast-1.amazonaws.com/terraform-azure:1.1.0
 
 HEALTHCHECK NONE

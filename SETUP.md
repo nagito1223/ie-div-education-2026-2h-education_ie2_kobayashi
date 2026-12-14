@@ -29,12 +29,7 @@ Git、Claude Code、Terraform、GitHub Actions、LaQue、LaQraft、チーム開�
 
 #### 📦 含まれているツール
 
-- **Terraform** (v1.15.0) - IaCツール
-- **tflint** (v0.62.0) - Terraform用Linter（HCL構文チェッカー）
-- **AWS CLI** (v2.34.50) - AWS操作用CLI
-- **Trivy** - セキュリティスキャナー（VS Code拡張）
-- **Claude Code** - AI支援開発ツール
-- **GitHub CLI** - GitHubコマンドラインツール
+ベースイメージは`registry.tance.org/infra-pilot:1.0.0`です。Terraform、tflint、Trivy、AWS/Azure/OCI CLI、kubectl、GitHub/GitLab CLI、Python、Node.js、Claude Codeなどが含まれます。各ツールのバージョンはベースイメージ側で管理されています。
 
 #### 🔌 VS Code拡張機能
 
