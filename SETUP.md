@@ -53,15 +53,16 @@ Git、Claude Code、Terraform、GitHub Actions、LaQue、LaQraft、チーム開�
 `.claude/_settings.json`をコピーして`.claude/settings.json`を作成し、Bedrock認証情報を設定：
 
 ```json
-{ 
+{
   "env": {
     "CLAUDE_CODE_USE_BEDROCK": "1",
-    "AWS_ACCESS_KEY_ID": "YOUR_ACCESS_KEY_HERE",
-    "AWS_SECRET_ACCESS_KEY": "YOUR_SECRET_KEY_HERE",
-    "AWS_REGION": "ap-northeast-1"
+    "AWS_ACCESS_KEY_ID": "XXXXXXXXXXXXXXXXXXXXXXXXXXX",
+    "AWS_SECRET_ACCESS_KEY": "XXXXXXXXXXXXXXXXXXXXXXXXXXX",
+    "AWS_REGION": "ap-northeast-1",
+    "ANTHROPIC_BEDROCK_REGION_PREFIX": "jp"
   },
-   "model": "jp.anthropic.claude-sonnet-4-6"
-} 
+  "model": "jp.anthropic.claude-sonnet-5-5"
+}
 ```
 
 > ⚠️認証情報をgitに登録しないよう`.gitignore`に`.claude/settings.json`が設定されています。
