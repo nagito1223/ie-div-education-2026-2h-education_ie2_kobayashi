@@ -26,7 +26,7 @@
 
 - 以下コマンドで文字列を置換　**※YYYYMMDDなどは置換せずそのまま実行(前手順で設定した環境変数が使用される)**
   ```
-  cd リポジトリをクローンしたディレクトリ/education_iex_名前/02-terraform
+  cd リポジトリをクローンしたディレクトリ/education_iex_名前/03-terraform
   find . -type f -exec sed -i "s/YYYYMMDD/${YYYYMMDD}/g" {} +
   find . -type f -exec sed -i "s/YOURNAME/${YOURNAME}/g" {} +
   find . -type f -exec sed -i "s/AWSACCOUNT/${AWSACCOUNT}/g" {} +
@@ -47,7 +47,7 @@
 
 - Issue作成スクリプトを実行する
   ```
-  cd 02-terraform/script
+  cd 03-terraform/script
   python3 create_issues.py terraform
   ```
 
