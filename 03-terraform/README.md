@@ -42,7 +42,7 @@
 - 環境変数を設定（以下は設定例。値は各自変更する。）
   ```
   export GITHUB_TOKEN=github_pat_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
-  export GITHUB_REPO=ie-div-education-2026/education_iex_名前
+  export GITHUB_REPO=ie-div-education-2026-2h/education_iex_名前
   ```
 
 - Issue作成スクリプトを実行する
