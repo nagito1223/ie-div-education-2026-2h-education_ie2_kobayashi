@@ -10,7 +10,7 @@ USER root
 ENV DEBIAN_FRONTEND=noninteractive
 
 # 必要なパッケージをインストール（Ubuntuのコマンドを使用）
-RUN apt-get update && apt-get install --no-install-recommends -y ca-certificates sudo bash curl git python3 python3-requests python3-yaml && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install --no-install-recommends -y ca-certificates sudo bash curl git python3 python3-requests python3-yaml vim && rm -rf /var/lib/apt/lists/*
 
 # 証明書をコピー
 COPY cert_Authentication_Cookie_CA.crt TIS_PROXY_CA.crt TIS_SSLi_CA.crt /usr/local/share/ca-certificates/
