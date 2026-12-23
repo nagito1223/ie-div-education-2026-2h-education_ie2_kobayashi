@@ -307,7 +307,9 @@ issues:
       - src/importディレクトリに以下ファイルを作成して下さい。
         - _versions.tf
           - workloadモジュールの内容をコピーしてください。
-          - その後、backend "s3"のkeyのみを一意なものに書き換えてください。
+          - その後、以下の修正を加えてください。
+            - provider "aws"のdefault_tagsの記載を削除してください。
+            - backend "s3"のkeyのみを一意なものに書き換えてください。
           - ※terraform.backend.S3.keyの名称が重複していると、apply時に想定外のリソースの削除が行われる可能性があります。必ずkeyは一意なものを指定して下さい。また、terraform plan時にリソースの作成/削除対象を必ず確認してください。
         - _variables.tf
           - workloadモジュールの内容をコピーしてください。
