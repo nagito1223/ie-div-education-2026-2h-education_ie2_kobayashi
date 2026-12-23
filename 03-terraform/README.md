@@ -48,7 +48,7 @@
 - Issue作成スクリプトを実行する
   ```
   cd 03-terraform/script
-  python3 create_issues.py terraform
+  /usr/bin/python3 create_issues.py terraform
   ```
 
 ### **ブラウザで作業**
