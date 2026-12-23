@@ -306,12 +306,13 @@ issues:
 
       - src/importディレクトリに以下ファイルを作成して下さい。
         - _versions.tf
-          - 他モジュールを参考に新規作成してください。
-          - terraform.backend.S3.keyの名称が重複していると、apply時に想定外のリソースの削除が行われる可能性があります。必ずkeyは一意なものを指定して下さい。また、terraform plan時にリソースの作成/削除対象を必ず確認してください。
+          - workloadモジュールの内容をコピーしてください。
+          - その後、backend "s3"のkeyのみを一意なものに書き換えてください。
+          - ※terraform.backend.S3.keyの名称が重複していると、apply時に想定外のリソースの削除が行われる可能性があります。必ずkeyは一意なものを指定して下さい。また、terraform plan時にリソースの作成/削除対象を必ず確認してください。
         - _variables.tf
-          - 他モジュールを参考に新規作成してください。
+          - workloadモジュールの内容をコピーしてください。
         - terraform.tfvars
-          - 他モジュールを参考に新規作成してください。
+          - workloadモジュールの内容をコピーしてください。
         - import_s3.tf
           - 以下の内容を記述してください。
           import {
